@@ -255,6 +255,63 @@ int main(void)
     ASSERT_EQ("PSS default → hashAlg CKM_SHA256",
         (CK_ULONG)P11Mock_GetConfig()->lastSignPss.hashAlg, (CK_ULONG)CKM_SHA256);
 
+    /* A PSS padding info whose pszAlgId is NULL.
+     *
+     * This is CALLER DATA, not ours: BCRYPT_PSS_PADDING_INFO arrives as
+     * NCryptSignHash's pPaddingInfo straight from an application, and
+     * nothing obliges that application to fill the name in. The provider
+     * used to pass it to _wcsicmp unguarded, so this call DEREFERENCED
+     * NULL and faulted — on the RSA-PSS signing path, which for a CA is
+     * the signing path.
+     *
+     * Reached through the public entry point rather than by calling the
+     * static helper, deliberately: what matters is not that a helper
+     * tolerates NULL but that no caller can crash the provider, which is
+     * the contract tests/unit/test_entry_contracts.c measures. Re-break
+     * the guard in FillPssParams and this test does not fail, it
+     * segfaults — which is the honest signal for a crash bug.
+     *
+     * An absent name is a missing preference, not an error, so the
+     * documented behaviour is the SHA-256 default while the caller's
+     * cbSalt is still honoured. */
+    P11Mock_Reset();
+    g_testCtx.pFunctionList = P11Mock_GetFunctionList();
+    P11Mock_GetConfig()->cbSignature = 256;
+
+    BCRYPT_PSS_PADDING_INFO pssInfoNullAlg;
+    pssInfoNullAlg.pszAlgId = NULL;
+    pssInfoNullAlg.cbSalt   = 48;
+
+    cbResult = 0;
+    ss = KSP_SignHash(hProv, hRsaPss, &pssInfoNullAlg, hash, sizeof hash,
+        sigbuf, sizeof sigbuf, &cbResult, NCRYPT_PAD_PSS_FLAG);
+    ASSERT_OK("SignHash RSA PSS with pszAlgId=NULL → OK, no crash", ss);
+    ASSERT_EQ("PSS NULL algId → hashAlg defaults to CKM_SHA256",
+        (CK_ULONG)P11Mock_GetConfig()->lastSignPss.hashAlg,
+        (CK_ULONG)CKM_SHA256);
+    ASSERT_EQ("PSS NULL algId → mgf defaults to CKG_MGF1_SHA256",
+        (CK_ULONG)P11Mock_GetConfig()->lastSignPss.mgf,
+        (CK_ULONG)CKG_MGF1_SHA256);
+    ASSERT_EQ("PSS NULL algId → the caller's cbSalt is still honoured",
+        (CK_ULONG)P11Mock_GetConfig()->lastSignPss.sLen, (CK_ULONG)48);
+
+    /* And the same with cbSalt = 0, which must fall back to 32 rather than
+     * asking the token for a zero-length salt. */
+    P11Mock_Reset();
+    g_testCtx.pFunctionList = P11Mock_GetFunctionList();
+    P11Mock_GetConfig()->cbSignature = 256;
+
+    BCRYPT_PSS_PADDING_INFO pssInfoNullAlgNoSalt;
+    pssInfoNullAlgNoSalt.pszAlgId = NULL;
+    pssInfoNullAlgNoSalt.cbSalt   = 0;
+
+    cbResult = 0;
+    ss = KSP_SignHash(hProv, hRsaPss, &pssInfoNullAlgNoSalt, hash,
+        sizeof hash, sigbuf, sizeof sigbuf, &cbResult, NCRYPT_PAD_PSS_FLAG);
+    ASSERT_OK("SignHash RSA PSS pszAlgId=NULL, cbSalt=0 → OK", ss);
+    ASSERT_EQ("PSS NULL algId, no salt → sLen falls back to 32",
+        (CK_ULONG)P11Mock_GetConfig()->lastSignPss.sLen, (CK_ULONG)32);
+
     KSP_Free((void *)(ULONG_PTR)hRsaPss); hRsaPss = 0;
 
     /* ── Suite 3 : KSP_SignHash — ECDSA P256 ─────────────────────────────── */

@@ -1173,7 +1173,13 @@ int main(void)
             NCRYPT_SECRET_HANDLE hSecret2 = 0;
             BYTE   abOwnBlob[512];
             DWORD  cbOwnBlob = 0;
-            BYTE   abZ1[64], abZ2[64];
+            /* Zero-initialised so cppcheck's uninitvar on the memcmp below
+             * is discharged rather than suppressed. It was not reachable:
+             * cbZ1 starts at 0 and the assertion short-circuits on
+             * `cbZ1 == 32`, so the memcmp only runs once a derive has
+             * written 32 bytes. But a reader cannot see that at a glance
+             * either, and the initialiser costs nothing. */
+            BYTE   abZ1[64] = {0}, abZ2[64] = {0};
             DWORD  cbZ1 = 0, cbZ2 = 0;
 
             cbPeerBlob = 0;

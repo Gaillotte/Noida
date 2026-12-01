@@ -17,7 +17,15 @@ static void FillPssParams(
     BCRYPT_PSS_PADDING_INFO *pPssInfo,
     CK_RSA_PKCS_PSS_PARAMS  *pPssParams)
 {
-    if (!pPssInfo || !pPssParams) {
+    /* Nothing to fill. Split out from the pPssInfo check below, which it
+     * used to share: `if (!pPssInfo || !pPssParams)` then wrote through
+     * pPssParams inside the branch that had just tested it for NULL. Dead
+     * today, because both call sites pass the address of a stack struct —
+     * and a null-pointer write the moment one did not. */
+    if (!pPssParams)
+        return;
+
+    if (!pPssInfo) {
         pPssParams->hashAlg = CKM_SHA256;
         pPssParams->mgf     = CKG_MGF1_SHA256;
         pPssParams->sLen    = 32;
@@ -26,16 +34,30 @@ static void FillPssParams(
 
     pPssParams->sLen = pPssInfo->cbSalt;
 
-    if (_wcsicmp(pPssInfo->pszAlgId, BCRYPT_SHA1_ALGORITHM) == 0) {
+    /* pszAlgId IS CALLER DATA and may be NULL, which is why every
+     * comparison below is guarded. BCRYPT_PSS_PADDING_INFO arrives as
+     * NCryptSignHash's pPaddingInfo straight from the application, so an
+     * application passing { pszAlgId = NULL, cbSalt = n } used to crash
+     * the provider here — on the RSA-PSS signing path, which for a CA is
+     * the signing path. A key storage provider has to refuse bad input
+     * from its caller, not fault on it; that is the contract every entry
+     * point is measured against in tests/unit/test_entry_contracts.c.
+     *
+     * A NULL name is not an error, just an absent preference: it lands in
+     * the final else with the unrecognised-algorithm case and takes the
+     * SHA-256 default, keeping the caller's cbSalt. */
+    const WCHAR *pszAlg = pPssInfo->pszAlgId;
+
+    if (pszAlg && _wcsicmp(pszAlg, BCRYPT_SHA1_ALGORITHM) == 0) {
         pPssParams->hashAlg = CKM_SHA_1;
         pPssParams->mgf     = CKG_MGF1_SHA1;
-    } else if (_wcsicmp(pPssInfo->pszAlgId, KSP_SHA224_ALGORITHM) == 0) {
+    } else if (pszAlg && _wcsicmp(pszAlg, KSP_SHA224_ALGORITHM) == 0) {
         pPssParams->hashAlg = CKM_SHA224;
         pPssParams->mgf     = CKG_MGF1_SHA224;
-    } else if (_wcsicmp(pPssInfo->pszAlgId, BCRYPT_SHA384_ALGORITHM) == 0) {
+    } else if (pszAlg && _wcsicmp(pszAlg, BCRYPT_SHA384_ALGORITHM) == 0) {
         pPssParams->hashAlg = CKM_SHA384;
         pPssParams->mgf     = CKG_MGF1_SHA384;
-    } else if (_wcsicmp(pPssInfo->pszAlgId, BCRYPT_SHA512_ALGORITHM) == 0) {
+    } else if (pszAlg && _wcsicmp(pszAlg, BCRYPT_SHA512_ALGORITHM) == 0) {
         pPssParams->hashAlg = CKM_SHA512;
         pPssParams->mgf     = CKG_MGF1_SHA512;
     } else {

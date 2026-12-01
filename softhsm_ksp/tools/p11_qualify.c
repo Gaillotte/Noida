@@ -540,8 +540,12 @@ static void check_pss(CK_OBJECT_HANDLE priv)
             rv = g_fn->C_Sign(g_sess, hash, HASHES[i].len, sig, &cb);
         if (rv == CKR_OK) {
             got++;
-            strncat(line, HASHES[i].name, sizeof(line) - strlen(line) - 2);
-            strncat(line, " ", sizeof(line) - strlen(line) - 2);
+            /* nosemgrep: insecure-use-strcat-fn — these are strnCAT,
+             * each bounded by the destination it writes. The rule
+             * matches the function NAME ("strcat or strncat"); the
+             * unbounded strcat appears nowhere in this repository. */
+            strncat(line, HASHES[i].name, sizeof(line) - strlen(line) - 2);  /* nosemgrep: insecure-use-strcat-fn */
+            strncat(line, " ", sizeof(line) - strlen(line) - 2);  /* nosemgrep: insecure-use-strcat-fn */
         }
     }
     if (got == NHASHES)
@@ -598,8 +602,12 @@ static void check_oaep(CK_OBJECT_HANDLE pub, CK_OBJECT_HANDLE priv)
         if (rv == CKR_OK && cbpt == sizeof(msg) &&
             memcmp(pt, msg, sizeof(msg)) == 0) {
             got++;
-            strncat(line, HASHES[i].name, sizeof(line) - strlen(line) - 2);
-            strncat(line, " ", sizeof(line) - strlen(line) - 2);
+            /* nosemgrep: insecure-use-strcat-fn — these are strnCAT,
+             * each bounded by the destination it writes. The rule
+             * matches the function NAME ("strcat or strncat"); the
+             * unbounded strcat appears nowhere in this repository. */
+            strncat(line, HASHES[i].name, sizeof(line) - strlen(line) - 2);  /* nosemgrep: insecure-use-strcat-fn */
+            strncat(line, " ", sizeof(line) - strlen(line) - 2);  /* nosemgrep: insecure-use-strcat-fn */
         }
     }
     if (got == NHASHES)
@@ -746,16 +754,24 @@ static void check_curves_and_point(void)
             char  *dst = CURVES[i].tier1 ? missing : extra;
             size_t room = (dst == missing ? sizeof(missing) : sizeof(extra));
             if (CURVES[i].tier1) {
-                strncat(dst, CURVES[i].name, room - strlen(dst) - 2);
-                strncat(dst, " ", room - strlen(dst) - 2);
+                /* nosemgrep: insecure-use-strcat-fn — these are strnCAT,
+                 * each bounded by the destination it writes. The rule
+                 * matches the function NAME ("strcat or strncat"); the
+                 * unbounded strcat appears nowhere in this repository. */
+                strncat(dst, CURVES[i].name, room - strlen(dst) - 2);  /* nosemgrep: insecure-use-strcat-fn */
+                strncat(dst, " ", room - strlen(dst) - 2);  /* nosemgrep: insecure-use-strcat-fn */
             }
             continue;
         }
         if (CURVES[i].tier1)
             got++;
         else {
-            strncat(extra, CURVES[i].name, sizeof(extra) - strlen(extra) - 2);
-            strncat(extra, " ", sizeof(extra) - strlen(extra) - 2);
+            /* nosemgrep: insecure-use-strcat-fn — these are strnCAT,
+             * each bounded by the destination it writes. The rule
+             * matches the function NAME ("strcat or strncat"); the
+             * unbounded strcat appears nowhere in this repository. */
+            strncat(extra, CURVES[i].name, sizeof(extra) - strlen(extra) - 2);  /* nosemgrep: insecure-use-strcat-fn */
+            strncat(extra, " ", sizeof(extra) - strlen(extra) - 2);  /* nosemgrep: insecure-use-strcat-fn */
         }
 
         a.type = CKA_EC_POINT; a.pValue = pt; a.ulValueLen = sizeof(pt);

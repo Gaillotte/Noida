@@ -24,7 +24,7 @@
                                 │
    ┌────────────────────────────┴───────────────────────────────────┐
    │         Layer 1 — Unit tests (Linux/GCC, no SoftHSM2 needed)   │
-   │         27 test suites · 2051 assertions · gcov coverage         │
+   │         27 test suites · 2057 assertions · gcov coverage         │
    │         Lines: 86.2 %    Functions: 100 %                       │
    └────────────────────────────────────────────────────────────────┘
 ```
@@ -80,7 +80,7 @@ make syntax-check # parses the Windows-only integration test
 | Export blobs | `test_export_blobs.c` | 52 | `P11_ExportRsaPublicKey`, `P11_ExportEcPublicKey`, `P11_FindObjectByLabel`, `P11_GetUlongAttr` |
 | KSP provider | `test_ksp_provider.c` | 150 | `KSP_OpenProvider`, `KSP_FreeProvider`, `KSP_GetProviderProperty`, `KSP_SetProviderProperty` (PIN, export policy, token selection and the counted-buffer boundary both conventions produce), `KSP_FreeBuffer`, and that a capability query binds a slot before answering |
 | KSP key operations | `test_ksp_key_ops.c` | 205 | `KSP_OpenKey`, `KSP_CreatePersistedKey`, `KSP_FinalizeKey`, `KSP_DeleteKey`, `KSP_FreeKey`, `KSP_EnumKeys`, and that a taken container name is `NTE_EXISTS` unless the caller passes `NCRYPT_OVERWRITE_KEY_FLAG` — with the replaced objects destroyed only after the new key generates |
-| KSP crypto | `test_ksp_crypto.c` | 148 | `KSP_SignHash` (RSA/ECDSA), `KSP_Decrypt` (PKCS1/OAEP), `KSP_ExportKey`, `KSP_ImportKey` |
+| KSP crypto | `test_ksp_crypto.c` | 154 | `KSP_SignHash` (RSA/ECDSA), `KSP_Decrypt` (PKCS1/OAEP), `KSP_ExportKey`, `KSP_ImportKey` |
 | KSP key properties | `test_ksp_key_props.c` | 160 | `KSP_GetKeyProperty`, `KSP_SetKeyProperty` for all property types, including `NCRYPT_LENGTHS_PROPERTY` as `NCRYPT_SUPPORTED_LENGTHS` |
 | Memory | `test_memory.c` | 21 | `KSP_Alloc`, `KSP_AllocZero`, `KSP_Free`, `KSP_WStrDup` |
 | ECDSA DER decode | `test_ecdsa_decode.c` | 47 | `P11_DecodeDerEcdsaSignature()` DER parsing, `P11_EcCoordSize()` for P-256 / P-384 / P-521 and the ECDH curves |
@@ -97,7 +97,7 @@ make syntax-check # parses the Windows-only integration test
 | Function-table entry contracts | `test_entry_contracts.c` | 115 | Every one of the 26 function-table slots, **called**: each of the 24 that takes a handle is given a NULL and a wrong-magic provider handle, and the 14 taking a key or secret handle are given a wrong-magic one with a VALID provider. Completeness is enforced by comparing each adapter against the table slot by pointer, so a new slot with no probe fails. Other arguments are plausible, so the handle is the only thing wrong — otherwise argument-first validation would masquerade as a handle check |
 | DPAPI PIN blob validation | `test_credential.c` | 38 | `KspAcceptPinBytes`, the testable half of ADCS plan option C-b: the length boundary walked across every value into a small buffer, a stored terminator stripped exactly once, an embedded NUL refused, and an over-long value **refused rather than truncated**. Split into its own function because a counted buffer whose terminator is mishandled is this project's recurring defect — the same off-by-one shipped twice in session 15. The registry read and `CryptUnprotectData` are Windows-only, compile-checked by the cross-compile job and **not run** |
 | RSA size range under a moved floor | `test_rsa_lengths.c` | 25 | Built **three times** — default, `-DKSP_RSA_MIN_BITS=1024`, `-DKSP_RSA_MIN_BITS=4096` — because what it checks is how `NCRYPT_LENGTHS_PROPERTY`'s reported default moves when the floor moves, and the floor is a compile-time macro. A legacy build must not make 1024 the size a CA wizard preselects; a 4096 policy must not have the wizard preselect 2048 and be refused at FinalizeKey |
-| **Total** | | **2051** | |
+| **Total** | | **2057** | |
 
 ## Layer 1b — against a second, real PKCS#11 module
 
