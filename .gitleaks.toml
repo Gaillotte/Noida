@@ -1,0 +1,63 @@
+# gitleaks configuration for this repository.
+#
+# Every entry below was traced to the actual line before it was allowlisted,
+# and none of them covers src/ — the shipping provider has no credential
+# literal in it and must keep being scanned without exception.
+#
+# The reasoning lives here rather than in a commit message because an
+# allowlist nobody can audit is worse than a finding nobody triaged: the
+# next person to read a scan report needs to know whether an absent finding
+# was examined or merely hidden.
+#
+# DELIBERATELY NOT REDEFINING ANY DEFAULT RULE. An earlier draft of this
+# file re-declared `generic-api-key` with its own regex in order to attach a
+# rule-scoped allowlist. That is the wrong shape: in gitleaks a [[rules]]
+# block with a default rule's id REPLACES that rule, so a mistake in the
+# copied regex would silently weaken credential detection across the whole
+# repository — a far worse outcome than the false positive it was meant to
+# quiet. Allowlisting from the top level cannot do that.
+#
+# NOT VERIFIED LOCALLY: gitleaks is a Go binary and is not installed in the
+# environment this was written in, so the syntax here is from the schema
+# rather than from a run. The first pipeline scan after this lands is the
+# verification. If an entry does not take effect, the finding simply
+# reappears — it cannot fail in the dangerous direction.
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Reviewed non-secrets, each traced to its line"
+
+paths = [
+  # Throwaway Kryoptic token PINs (SO_PIN, USER_PIN) that initialise a test
+  # token this Makefile creates under .token/ and `make clean` deletes. The
+  # comment block beside them explains why they are not randomised per run.
+  # The provider itself fails closed with no PIN configured:
+  # KSP_ALLOW_DEFAULT_PIN in src/common/config.h is 0 unless a lab sets it.
+  '''softhsm_ksp/tests/linux/Makefile''',
+
+  # Detection patterns, not secrets. Both files are PDF scanners whose job
+  # is to FIND credential and certificate markers inside documents, so their
+  # rule tables necessarily contain the very strings a secret scanner hunts
+  # for: -----BEGIN CERTIFICATE-----, -----BEGIN ... PRIVATE KEY-----,
+  # client_secret:, AKIA... Removing them would break the tool.
+  '''softhsm_ksp/tools/scan_pdf_safety\.py''',
+  '''\.claude/skills/pdf-safety-scan/scripts/pdf_safety_scan\.py''',
+
+  # Generated test fixtures carry a deliberately fake credential string, in
+  # no provider's key format, so the scanner's own detector can be PROVED to
+  # fire after it is tuned. A tuned detector and a disabled one look
+  # identical on a clean corpus; this is how they are told apart.
+  '''\.claude/skills/pdf-safety-scan/evals/make_fixtures\.py''',
+]
+
+regexes = [
+  # `pT->cbKey   = EC_P256_COORD_SIZE;` in tests/unit/test_ksp_crypto.c.
+  # A C field assignment whose left side ends in Key or Token and whose
+  # right side is an ALL_CAPS identifier is a compile-time constant, not a
+  # credential. Scoped to that shape rather than to the file, so a real
+  # secret elsewhere in the same file is still reported.
+  '''->\s*\w*(?i:key|token)\w*\s*=\s*[A-Z][A-Z0-9_]{3,}\s*;''',
+]
+regexTarget = "line"

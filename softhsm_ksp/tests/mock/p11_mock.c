@@ -939,7 +939,7 @@ void P11Mock_Reset(void)
     g_cfg.ulKeyType   = CKK_RSA;
     g_cfg.ulModBits   = 2048;
     g_cfg.cbSignature = 256;
-    strcpy(g_cfg.szKeyLabel, "TestKey");
+    snprintf(g_cfg.szKeyLabel, sizeof g_cfg.szKeyLabel, "TestKey");
 
     /* Initialise the dummy modulus */
     memset(g_modulus, 0xCC, sizeof g_modulus);

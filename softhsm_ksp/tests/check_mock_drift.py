@@ -254,6 +254,20 @@ def check_typedefs(mock_path):
         bpath = os.path.join(tmp, "probe")
         with open(cpath, "w") as fh:
             fh.write("\n".join(src) + "\n")
+        # NO SHELL IS INVOLVED, and this is worth stating because a scanner
+        # reports the pair below as a command-injection risk (CWE-78).
+        #
+        # Both calls pass an argument LIST, so there is no shell to inject
+        # into: no `shell=True`, no `os.system`, no string concatenation into
+        # a command line anywhere in this directory. `cpath` and `bpath` are
+        # names inside a tempfile.mkdtemp() this function created, and the
+        # probe's source is generated below from the mock headers committed
+        # in this repository — none of it comes from an argument, an
+        # environment variable or a file outside the tree.
+        #
+        # Compiling and running a generated probe IS the point: the only way
+        # to compare a typedef's width against the Windows x64 ABI is to ask
+        # a compiler, and that is what this check exists to do.
         rc = subprocess.call(
             ["gcc", "-o", bpath, cpath],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,

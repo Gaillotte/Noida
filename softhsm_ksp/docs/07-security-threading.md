@@ -85,21 +85,58 @@ sequenceDiagram
 
 ## Secure PIN handling
 
+**The token decides how it is authenticated, not the provider.**
+`OpenAndLoginSession` reads `CK_TOKEN_INFO.flags` for the scope's slot and
+honours all three models PKCS#11 describes, so a hardware HSM with a PIN pad
+needs no PIN configured in Windows at all.
+
 ```mermaid
 flowchart TD
-    A["GetEnvironmentVariableA(SOFTHSM2_PIN_ENV,\nszPin, sizeof szPin)"]
-    A --> B{Variable defined?}
-    B -- No --> C["szPin = SOFTHSM2_PIN_DEFAULT\n= '1234'"]
-    B -- Yes --> D["szPin = value read"]
-    C --> E["C_Login(hSession, CKU_USER,\nszPin, strlen(szPin))"]
-    D --> E
-    E --> F["SecureZeroMemory(szPin, sizeof szPin)"]
-    note right of F: Immediately erases the PIN<br/>from the stack/heap to prevent<br/>it from remaining accessible in memory
-    F --> G["CK_RV result"]
+    T["C_GetTokenInfo(slot for this scope)"]
+    T --> Q{"flags readable?"}
+    Q -- "No" --> S
+    Q -- "Yes" --> L{"CKF_LOGIN_REQUIRED set?"}
+    L -- "No" --> N["No C_Login at all<br/>(nothing to store, nothing to leak)"]
+    L -- "Yes" --> P{"CKF_PROTECTED_AUTHENTICATION_PATH set?"}
+    P -- "Yes" --> PP["C_Login(CKU_USER, NULL, 0)<br/>per v2.40 §11.6.<br/>A configured PIN is NOT sent,<br/>only logged as unused"]
+    P -- "No" --> S["GetEffectivePin — four sources, in order"]
+    S --> S1["1. KSP_MACHINE_PIN / KSP_USER_PIN"]
+    S1 -- "unset" --> S2["2. NCRYPT_PIN_PROPERTY"]
+    S2 -- "unset" --> S3["3. DPAPI blob under HKLM<br/>(tools/set_ksp_pin.ps1)"]
+    S3 -- "unset" --> S4["4. SOFTHSM2_PIN"]
+    S4 -- "unset" --> X["NTE_PERM + a log line naming<br/>all the places a PIN can come from.<br/>THERE IS NO DEFAULT"]
+    S1 --> E
+    S2 --> E
+    S3 --> E
+    S4 --> E
+    E["C_Login(hSession, CKU_USER,<br/>szPin, strlen(szPin))"] --> F
+    PP --> F
+    F["SecureZeroMemory(szPin, sizeof szPin)"] --> G["CK_RV result"]
+    N --> G
 ```
 
-> **Production recommendation**: never store the PIN in an environment variable
-> in production. Use a secrets vault (Windows DPAPI, Azure Key Vault, etc.)
+**An unreadable `C_GetTokenInfo` falls through to the strict PIN model.** An
+answer the provider could not read must never be the reason a credential
+stops being required; that direction is fault-injected.
+
+> **There is no default PIN.** This section previously showed an
+> unconditional fallback to `'1234'` when no environment variable was set.
+> That behaviour was removed: a provider which silently tries a well-known
+> PIN is worse than one that refuses to start, because the refusal is one
+> clear error at deployment while the silent attempt reaches the token and
+> returns a login failure that says nothing about a PIN never having been
+> set. The constant survives in `config.h` only behind
+> `KSP_ALLOW_DEFAULT_PIN`, which is `0` unless a lab build sets it.
+
+> **Production recommendation**: do not keep the PIN in an environment
+> variable. For a service such as `certsrv`, that means a *machine-wide*
+> variable readable by every process on the host — which inverts the model
+> an HSM is bought for, since anyone on that box can then ask the token to
+> sign. Use the DPAPI blob (source 3), ACL'd to the service account, or
+> better, ask your HSM vendor for a protected authentication path so the
+> credential never enters Windows at all. **The registry ACL is the
+> protection, not the encryption**: machine-scope DPAPI can be unprotected
+> by anything running on the host.
 
 ---
 

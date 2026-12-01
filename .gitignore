@@ -177,3 +177,9 @@ softhsm_ksp/tests/linux/.shsm-token/
 
 # Skill eval workspaces: run artifacts, rebuilt on demand
 .claude/skills/*-workspace/
+
+# A Kryoptic checkout can land here as well as under tests/linux/ depending
+# on where `make kryoptic` was invoked from. It is a 348 MB nested git repo
+# fetched on demand, never ours to commit; tests/linux/.gitignore already
+# covers the other location.
+softhsm_ksp/.kryoptic/

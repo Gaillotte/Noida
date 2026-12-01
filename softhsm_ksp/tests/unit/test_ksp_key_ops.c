@@ -645,7 +645,8 @@ int main(void)
     P11Mock_Reset();
     g_testCtx.pFunctionList = P11Mock_GetFunctionList();
     P11Mock_GetConfig()->nKeyObjects = 1;
-    strcpy(P11Mock_GetConfig()->szKeyLabel, "MyKey");
+    snprintf(P11Mock_GetConfig()->szKeyLabel,
+             sizeof P11Mock_GetConfig()->szKeyLabel, "MyKey");
 
     pName = NULL; pState = NULL;
     ss = KSP_EnumKeys(hProv, NULL, &pName, &pState, 0);
@@ -663,7 +664,8 @@ int main(void)
     P11Mock_Reset();
     g_testCtx.pFunctionList = P11Mock_GetFunctionList();
     P11Mock_GetConfig()->nKeyObjects = 3;
-    strcpy(P11Mock_GetConfig()->szKeyLabel, "Key");
+    snprintf(P11Mock_GetConfig()->szKeyLabel,
+             sizeof P11Mock_GetConfig()->szKeyLabel, "Key");
 
     pName = NULL; pState = NULL;
     int nKeys = 0;

@@ -116,7 +116,11 @@ DISCLOSURE = [
      r'/(?:home|Users)/[a-z0-9._-]{2,}|/root/[^\s"\')]+', 'review',
      'names an account and a layout on a real machine'),
     ('build or scratch path',
-     r'/tmp/[^\s"\')]+|/var/folders/[^\s"\')]+|\bscratchpad\b', 'review',
+     # nosec B108 - a DETECTION PATTERN, not a path this tool opens. The
+     # string has to contain /tmp for the check to find a build-machine path
+     # inside a PDF that is about to be sent to someone. Targets come from
+     # argv; the only file written is the baseline, where --baseline says.
+     r'/tmp/[^\s"\')]+|/var/folders/[^\s"\')]+|\bscratchpad\b', 'review',  # nosec B108
      'a build-machine artefact that should not be in a deliverable'),
     ('private key block',
      r'-----BEGIN [A-Z ]*PRIVATE KEY-----', 'critical',

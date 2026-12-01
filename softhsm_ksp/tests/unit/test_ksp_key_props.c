@@ -282,7 +282,7 @@ int main(void)
             char  name[80];
             ss = KSP_SetKeyProperty(hProv, h, NCRYPT_LENGTH_PROPERTY,
                 (PBYTE)&bits, sizeof bits, 0);
-            sprintf(name, "RSA %u bits accepted", (unsigned)bits);
+            snprintf(name, sizeof name, "RSA %u bits accepted", (unsigned)bits);
             ASSERT_EQ(name, ss, (SECURITY_STATUS)ERROR_SUCCESS);
             ASSERT_EQ("  ...and stored on the key",
                 ((KSP_KEY *)(ULONG_PTR)h)->dwKeyBitLen, bits);
@@ -295,7 +295,7 @@ int main(void)
             char  name[80];
             ss = KSP_SetKeyProperty(hProv, h, NCRYPT_LENGTH_PROPERTY,
                 (PBYTE)&bits, sizeof bits, 0);
-            sprintf(name, "RSA %u bits rejected → NTE_BAD_LEN", (unsigned)bits);
+            snprintf(name, sizeof name, "RSA %u bits rejected → NTE_BAD_LEN", (unsigned)bits);
             ASSERT_EQ(name, ss, (SECURITY_STATUS)NTE_BAD_LEN);
             ASSERT_EQ("  ...and the key is unchanged",
                 ((KSP_KEY *)(ULONG_PTR)h)->dwKeyBitLen, 2048U);
@@ -422,7 +422,7 @@ int main(void)
             ss = KSP_SetKeyProperty(hProv, h, BCRYPT_ECC_CURVE_NAME,
                     (PBYTE)ok[i].curve,
                     (DWORD)(wcslen(ok[i].curve) * sizeof(WCHAR)), 0);
-            sprintf(name, "%ls resolves", ok[i].curve);
+            snprintf(name, sizeof name, "%ls resolves", ok[i].curve);
             ASSERT_EQ(name, ss, (SECURITY_STATUS)ERROR_SUCCESS);
             ASSERT_WSTR("  ...to the right algorithm", k->szAlgId, ok[i].expect);
             ASSERT_EQ("  ...with the right length", k->dwKeyBitLen, ok[i].bits);

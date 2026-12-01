@@ -738,11 +738,16 @@ static void check_curves_and_point(void)
         if (CURVES[i].tier1)
             need++;
         if (!gen_ec(&CURVES[i], &pub, &priv)) {
-            char *dst = CURVES[i].tier1 ? missing : extra;
-            size_t cap = sizeof(missing) - strlen(dst) - 2;
+            /* `missing` and `extra` are the same size and only the tier1
+             * branch appends, so the old `sizeof(missing)` bound was
+             * correct — but it was computed for a pointer that can aim at
+             * either buffer, which is one edit away from being wrong.
+             * Bound by the buffer actually written instead. */
+            char  *dst = CURVES[i].tier1 ? missing : extra;
+            size_t room = (dst == missing ? sizeof(missing) : sizeof(extra));
             if (CURVES[i].tier1) {
-                strncat(dst, CURVES[i].name, cap);
-                strncat(dst, " ", sizeof(missing) - strlen(dst) - 2);
+                strncat(dst, CURVES[i].name, room - strlen(dst) - 2);
+                strncat(dst, " ", room - strlen(dst) - 2);
             }
             continue;
         }
