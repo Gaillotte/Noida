@@ -120,7 +120,11 @@ answer the provider could not read must never be the reason a credential
 stops being required; that direction is fault-injected.
 
 > **There is no default PIN.** This section previously showed an
-> unconditional fallback to `'1234'` when no environment variable was set.
+> unconditional fallback to a well-known four-digit value when no
+> environment variable was set — the literal is deliberately not repeated
+> here, both because a secret scanner cannot tell a documented removal from
+> a live credential and because nothing should be able to copy it out of a
+> security document and paste it into a configuration.
 > That behaviour was removed: a provider which silently tries a well-known
 > PIN is worse than one that refuses to start, because the refusal is one
 > clear error at deployment while the silent attempt reaches the token and

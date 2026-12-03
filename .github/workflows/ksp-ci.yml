@@ -109,6 +109,15 @@ jobs:
         working-directory: softhsm_ksp
         run: python3 tests/check_registration.py
 
+      # CLAUDE.md says every comment is in English and records session 1 as
+      # having translated all 44 files. Five files still had French in them,
+      # one inside an assertion NAME that prints on every run, and they were
+      # found by an external scanner matching the French article "des" with
+      # a weak-crypto rule looking for DES. The convention is a check now.
+      - name: Comments and test names are in English
+        working-directory: softhsm_ksp
+        run: python3 tests/check_english_only.py
+
       - name: Cross-compile for Windows
         working-directory: softhsm_ksp
         run: |

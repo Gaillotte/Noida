@@ -66,7 +66,7 @@ void *KSP_AllocZero(SIZE_T n);
 void  KSP_Free(void *p);
 LPWSTR KSP_WStrDup(LPCWSTR p);
 
-/* Inclure les modules sous test */
+/* Include the modules under test */
 #include "../../src/ksp/ksp_provider.h"
 #include "../../src/ksp/ksp_key.h"
 #include "../../src/ksp/ksp_properties.h"

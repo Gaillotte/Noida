@@ -31,3 +31,6 @@ p11_*
 # ships 3.0.
 .openssl/
 .openssl-src/
+
+# Generated throwaway PINs for the local test tokens (see the Makefile).
+.token-pins.mk

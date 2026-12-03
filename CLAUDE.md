@@ -1495,7 +1495,7 @@ make coverage      # → coverage_html/index.html (86.4 % lines, 100 % functions
 make syntax-check  # parses the Windows-only integration test
 ```
 
-Five static checks run in the same CI job and need no toolchain. Run them
+Six static checks run in the same CI job and need no toolchain. Run them
 before committing anything that touches the matrix, the property dispatch
 chains, or the test suites:
 
@@ -1506,6 +1506,7 @@ python3 tests/check_generated_artifacts.py # the 4 artifacts vs their inputs
 python3 tests/check_property_docs.py       # 05-properties.md vs the dispatch
 python3 tests/check_test_counts.py         # 09-tests.md AND CLAUDE.md vs the run
 python3 tests/check_registration.py        # register_ksp.ps1 vs g_KspAlgorithms
+python3 tests/check_english_only.py        # no French left in comments or test names
 ```
 
 If `lcov` is unavailable, use gcovr instead:

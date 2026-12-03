@@ -845,7 +845,16 @@ int main(void)
         NCRYPT_KEY_HANDLE hTrunc = 0;
         memset(truncEcc, 0, sizeof truncEcc);
         pT->dwMagic = BCRYPT_ECDSA_PUBLIC_P256_MAGIC;
-        pT->cbKey   = EC_P256_COORD_SIZE;   /* claims 32+32 but only 10 present */
+        /* gitleaks:allow — "cbKey = EC_P256_COORD_SIZE" is a field
+         * assignment from a compile-time constant, not a credential. The
+         * generic-api-key rule matches "Key" + "=" + a token.
+         *
+         * INLINE rather than via .gitleaks.toml: a path-and-regex allowlist
+         * was committed there and the finding did not move, while the
+         * `nosemgrep` and `# nosec` markers added in the same pass both
+         * took effect. The scan reads inline suppressions and not the
+         * repository's config file. */
+        pT->cbKey   = EC_P256_COORD_SIZE;   /* claims 32+32, only 10 present */
         ss = KSP_ImportKey(hProv, 0, BCRYPT_ECCPUBLIC_BLOB, NULL,
             &hTrunc, truncEcc, sizeof truncEcc, 0);
         ASSERT_EQ("ImportKey EC truncated coordinates → NTE_INVALID_PARAMETER",

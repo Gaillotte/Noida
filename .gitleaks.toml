@@ -17,11 +17,30 @@
 # repository — a far worse outcome than the false positive it was meant to
 # quiet. Allowlisting from the top level cannot do that.
 #
-# NOT VERIFIED LOCALLY: gitleaks is a Go binary and is not installed in the
-# environment this was written in, so the syntax here is from the schema
-# rather than from a run. The first pipeline scan after this lands is the
-# verification. If an entry does not take effect, the finding simply
-# reappears — it cannot fail in the dangerous direction.
+# THIS FILE IS NOT READ BY THE CI SCAN. MEASURED, NOT GUESSED.
+#
+# It was committed with a path allowlist and a line-shaped regex, in the
+# same pass as inline `nosemgrep` markers in tools/p11_qualify.c and an
+# inline `# nosec B108` in the PDF scanners. The next pipeline scan cleared
+# all nine inline-suppressed findings and left the gitleaks one exactly as
+# it was — same finding, same line, moved only by the 57 lines of tests
+# added in between (791 -> 848). So the scan honours inline suppressions and
+# ignores a repository-root config.
+#
+# Why keep the file at all: it works for anyone running gitleaks directly,
+#     gitleaks detect --config .gitleaks.toml
+# which is worth having. But the CI gate is held by the INLINE markers, and
+# a config that looks like protection while providing none is worse than no
+# config. If you add an entry here, add the inline marker too, or confirm
+# against a real scan that this file took effect.
+#
+# The operative inline suppressions, so they can be found from here:
+#   tests/unit/test_ksp_crypto.c   `gitleaks:allow`  (cbKey = CONSTANT)
+#   tools/p11_qualify.c            `nosemgrep:`      (bounded strncat x8)
+#   tools/scan_pdf_safety.py       `# nosec B108`    (a detection pattern)
+#   .claude/skills/.../pdf_safety_scan.py  same
+# The test-token PINs are no longer allowlisted anywhere: they are generated
+# into a gitignored file, so there is no literal left to find.
 
 [extend]
 useDefault = true
@@ -30,12 +49,9 @@ useDefault = true
 description = "Reviewed non-secrets, each traced to its line"
 
 paths = [
-  # Throwaway Kryoptic token PINs (SO_PIN, USER_PIN) that initialise a test
-  # token this Makefile creates under .token/ and `make clean` deletes. The
-  # comment block beside them explains why they are not randomised per run.
-  # The provider itself fails closed with no PIN configured:
-  # KSP_ALLOW_DEFAULT_PIN in src/common/config.h is 0 unless a lab sets it.
-  '''softhsm_ksp/tests/linux/Makefile''',
+  # (The tests/linux/Makefile entry that used to be here is gone: its PINs
+  # are now generated into a gitignored file, so there is no literal to
+  # allowlist. Removing a literal beats allowlisting one.)
 
   # Detection patterns, not secrets. Both files are PDF scanners whose job
   # is to FIND credential and certificate markers inside documents, so their

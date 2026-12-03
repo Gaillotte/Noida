@@ -585,7 +585,7 @@ int main(void)
     P11Mock_Reset();
     g_testCtx.pFunctionList = P11Mock_GetFunctionList();
     ss = KSP_DeleteKey(hProv, hNoHandle, 0);
-    ASSERT_OK("DeleteKey sans handles → OK", ss);
+    ASSERT_OK("DeleteKey with no handles → OK", ss);
     ASSERT_EQ("DestroyObject NOT called",
         P11Mock_GetCalls()->nDestroyObject, 0);
 

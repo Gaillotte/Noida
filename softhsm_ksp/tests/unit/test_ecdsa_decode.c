@@ -13,7 +13,7 @@ SECURITY_STATUS P11_DecodeDerEcdsaSignature(
 
 DWORD P11_EcCoordSize(LPCWSTR pszAlgId);
 
-/* ── Helpers pour construire des signatures DER ──────────────────────────── */
+/* ── Helpers for building DER signatures ─────────────────────────────────── */
 
 /* Build SEQUENCE { INTEGER r, INTEGER s } with zero-padding if needed */
 static DWORD build_der(
