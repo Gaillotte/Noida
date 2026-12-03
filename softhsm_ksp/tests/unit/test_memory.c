@@ -42,17 +42,29 @@ int main(void)
     void *pz = KSP_AllocZero(256);
     ASSERT_NOTNULL("AllocZero 256 → non-NULL", pz);
 
-    /* Verify that all bytes are zero */
+    /* Verify that all bytes are zero.
+     *
+     * The dereference is guarded because ASSERT_NOTNULL above RECORDS a
+     * failure and carries on — it does not stop the suite. So on a failed
+     * allocation the old code walked a NULL pointer and the whole run
+     * segfaulted instead of reporting one failed assertion. Same shape at
+     * the four other allocation sites below. The assertion count is
+     * unchanged: a NULL pointer now makes the assertion FAIL rather than
+     * crash, which is the outcome a test suite is for. */
     int allZero = 1;
-    BYTE *pb2 = (BYTE *)pz;
-    for (int i = 0; i < 256; i++) if (pb2[i] != 0) { allZero = 0; break; }
+    if (pz) {
+        BYTE *pb2 = (BYTE *)pz;
+        for (int i = 0; i < 256; i++) if (pb2[i] != 0) { allZero = 0; break; }
+    } else {
+        allZero = 0;
+    }
     ASSERT("AllocZero → all bytes are 0", allZero);
     KSP_Free(pz);
 
     /* AllocZero of 1 byte */
     BYTE *pz1 = (BYTE *)KSP_AllocZero(1);
     ASSERT_NOTNULL("AllocZero 1 byte", pz1);
-    ASSERT_EQ("AllocZero 1 byte = 0", *pz1, 0);
+    ASSERT_EQ("AllocZero 1 byte = 0", (int)(pz1 ? *pz1 : 0xFF), 0);
     KSP_Free(pz1);
 
     /* ── Suite 3 : KSP_Free ──────────────────────────────────────────────── */
@@ -71,14 +83,15 @@ int main(void)
 
     LPWSTR dup1 = KSP_WStrDup(L"SoftHSM KSP");
     ASSERT_NOTNULL("WStrDup non-NULL", dup1);
-    ASSERT("WStrDup correct content", wcscmp(dup1, L"SoftHSM KSP") == 0);
+    ASSERT("WStrDup correct content",
+           dup1 && wcscmp(dup1, L"SoftHSM KSP") == 0);
     ASSERT("WStrDup → independent copy",
            dup1 != (void*)L"SoftHSM KSP"); /* not an alias */
     KSP_Free(dup1);
 
     LPWSTR dup2 = KSP_WStrDup(L"");
     ASSERT_NOTNULL("WStrDup empty string → non-NULL", dup2);
-    ASSERT("WStrDup empty → L\"\"", wcscmp(dup2, L"") == 0);
+    ASSERT("WStrDup empty → L\"\"", dup2 && wcscmp(dup2, L"") == 0);
     KSP_Free(dup2);
 
     LPWSTR dup3 = KSP_WStrDup(NULL);
@@ -91,7 +104,7 @@ int main(void)
     LPWSTR dupLong = KSP_WStrDup(longStr);
     ASSERT_NOTNULL("WStrDup long string → non-NULL", dupLong);
     ASSERT_EQ("WStrDup long string → correct length",
-        wcslen(dupLong), 511U);
+        dupLong ? wcslen(dupLong) : 0U, 511U);
     KSP_Free(dupLong);
 
     /* Uniqueness: two dups of the same string → different addresses */

@@ -5,10 +5,10 @@
 #include "../../src/pkcs11/pkcs11.h"
 #include "test_framework.h"
 
-/* On inclut directement la fonction (pas de LinkLibrary sur Linux) */
+/* Declared directly rather than linked: there is no LinkLibrary on Linux */
 SECURITY_STATUS P11RvToSecStatus(CK_RV rv);
 
-/* ── Stub minimal pour compiler p11_utils.c ───────────────────────────── */
+/* ── Minimal stub so p11_utils.c compiles ─────────────────────────────── */
 /* p11_utils.c requires p11_context.h but it is not used here */
 
 int main(void)
