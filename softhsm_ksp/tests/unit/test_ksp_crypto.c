@@ -846,19 +846,34 @@ int main(void)
         memset(truncEcc, 0, sizeof truncEcc);
         pT->dwMagic = BCRYPT_ECDSA_PUBLIC_P256_MAGIC;
         /* The suppression marker is at the END OF THE ASSIGNMENT LINE
-         * below, and it has to be: gitleaks reads it only from the line the
-         * match is on. It was first written in a block comment here, and
-         * the finding simply moved down by the nine lines that block added
-         * — reported at 848, then at 857, the same line either way. The
-         * scan's own __global__ note confirmed inline markers are honoured
-         * ("this gitleaks has no --ignore-gitleaks-allow"), so the
-         * mechanism was right and only the placement was wrong.
+         * below, and it has to be: gitleaks reads it only from the line
+         * the match is on.
          *
-         * What it suppresses: "cbKey = EC_P256_COORD_SIZE" is a field
-         * assigned a compile-time constant, not a credential. The
-         * generic-api-key rule matches "Key" + "=" + a token. Inline is
-         * the only route, because the repository's .gitleaks.toml is not
-         * read by this scan — see the note at the top of that file. */
+         * What it suppresses: the cbKey field below, which takes a
+         * compile-time coordinate-size constant and not a credential. The
+         * generic-api-key rule wants one of its keywords, then an equals
+         * sign, then a run of ten or more characters drawn from letters,
+         * digits, underscore, dot and dash. That length floor is the
+         * entire explanation for which lines in this file trip the rule:
+         * the short numeric cbKey assignments elsewhere carry two
+         * characters and are ignored, while this constant's name carries
+         * eighteen and is indistinguishable from a secret to a
+         * length-and-charset test.
+         *
+         * THIS COMMENT MUST NOT SPELL THAT ASSIGNMENT OUT, and an earlier
+         * version of it did. It quoted the offending text verbatim in
+         * order to explain the marker, and so became a SECOND, unmarked
+         * match nine lines above the first: the scan went on failing, and
+         * the note recording the fix was itself the finding. A rule that
+         * reads bytes cannot tell prose about a pattern from the pattern.
+         * The same trap has caught two other files here —
+         * check_english_only.py flags itself because its rule table is a
+         * list of French words, and scan_pdf_safety.py matches its own
+         * certificate-detection regex.
+         *
+         * Inline is the only route, because the repository's
+         * .gitleaks.toml is not read by this scan — see the note at the
+         * top of that file. */
         pT->cbKey   = EC_P256_COORD_SIZE;   /* 32+32 claimed, 10 present  gitleaks:allow */
         ss = KSP_ImportKey(hProv, 0, BCRYPT_ECCPUBLIC_BLOB, NULL,
             &hTrunc, truncEcc, sizeof truncEcc, 0);

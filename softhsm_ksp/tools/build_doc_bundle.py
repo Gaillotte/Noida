@@ -37,7 +37,11 @@ import hashlib
 import os
 import re
 import shutil
-import subprocess
+# Importing subprocess is itself reported under CWE-78 (bandit B404). This
+# script converts documents by driving LibreOffice and Chromium, which
+# cannot be done without running them; every call below passes a fixed
+# argument list with an absolute executable and no shell.
+import subprocess  # nosec B404
 import sys
 import tempfile
 import zipfile
@@ -385,10 +389,22 @@ def convert_office(src, out, profile):
     or hang on a read-only or shared home. -env:UserInstallation pins the
     profile explicitly for the same reason.
     """
+    # Absolute path through shutil.which() rather than a $PATH lookup at
+    # exec time: a partial executable path is reported as a
+    # command-injection risk (CWE-78 / bandit B607), and resolving it here
+    # also gives the actionable message below instead of a bare
+    # FileNotFoundError from deep inside a conversion.
+    soffice = shutil.which('soffice')
+    if soffice is None:
+        raise RuntimeError(
+            'LibreOffice (soffice) is not installed, so %s cannot be '
+            'converted. Install libreoffice-writer and libreoffice-calc '
+            '— libreoffice-core alone provides soffice without the '
+            'Writer and Calc import filters.' % src)
     tmp = tempfile.mkdtemp(prefix='lo-out-')
     env = dict(os.environ, HOME=profile)
-    subprocess.run(
-        ['soffice', '-env:UserInstallation=file://%s/profile' % profile,
+    subprocess.run(                                        # nosec B603
+        [soffice, '-env:UserInstallation=file://%s/profile' % profile,
          '--headless', '--norestore', '--convert-to', 'pdf',
          '--outdir', tmp, src],
         check=True, env=env, capture_output=True, timeout=300)
@@ -411,7 +427,9 @@ def convert_html(src, out):
     they do not, the page falls back through its own font stack and the
     deck still renders; it is not worth failing a build over.
     """
-    subprocess.run(
+    # CHROMIUM is already an absolute path (see its definition above), so
+    # only B603 applies: a fixed argument list, no shell.
+    subprocess.run(                                        # nosec B603
         [CHROMIUM, '--headless', '--no-sandbox', '--disable-gpu',
          '--no-pdf-header-footer', '--virtual-time-budget=12000',
          '--run-all-compositor-stages-before-draw',
@@ -622,7 +640,8 @@ def main(argv):
     scan = os.path.join(HERE, 'scan_pdf_safety.py')
     scan_rc = None
     if os.path.exists(scan):
-        proc = subprocess.run([sys.executable, scan, pdfdir],
+        # sys.executable is absolute by definition, so only B603 applies.
+        proc = subprocess.run([sys.executable, scan, pdfdir],  # nosec B603
                               capture_output=True, text=True)
         scan_rc = proc.returncode
         with open(report, 'w', encoding='utf-8') as f:

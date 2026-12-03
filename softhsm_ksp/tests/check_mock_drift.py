@@ -31,7 +31,11 @@ import glob
 import os
 import re
 import shutil
-import subprocess
+# Importing subprocess is itself reported under CWE-78 (bandit B404). This
+# script's job is to ask a compiler what a typedef's width is, which cannot
+# be done without running one; see check_typedefs for why no shell, no
+# $PATH lookup and no external input are involved.
+import subprocess  # nosec B404
 import sys
 import tempfile
 
@@ -235,6 +239,30 @@ def check_structs(mock_path, include_dir):
     return bad
 
 
+def tool_path(name):
+    """Absolute path to an external tool, or None when it is not installed.
+
+    shutil.which() rather than letting exec resolve a bare name through
+    $PATH, for two reasons:
+
+      - A partial executable path is reported as a command-injection risk
+        (CWE-78; bandit calls it B607). The report is fair even though
+        nothing here is attacker-controlled, because WHICH binary runs then
+        depends on the caller's $PATH, which is state this script does not
+        own.
+      - It separates "no compiler installed" from "the compiler failed".
+        Every check in this file returns None to mean SKIPPED, so a skip
+        that is really a failure is the one outcome that would make the
+        whole script worthless: it would pass CI while comparing nothing.
+
+    $CC and friends are deliberately NOT consulted. An environment
+    variable choosing the binary would contradict the guarantee in
+    check_typedefs that nothing exec'd there comes from the environment,
+    and no caller has asked to override the compiler.
+    """
+    return shutil.which(name)
+
+
 def check_typedefs(mock_path):
     """Compile a probe against the mock and compare sizeof to Windows x64.
 
@@ -242,6 +270,10 @@ def check_typedefs(mock_path):
     None when the probe could not be built (no compiler — skip rather than
     invent a result).
     """
+    gcc = tool_path("gcc")
+    if gcc is None:
+        return None                       # no compiler: skip, as documented
+
     names = sorted(TYPEDEF_WIDTHS)
     src = ['#include "%s"' % mock_path, "#include <stdio.h>", "int main(void){"]
     for n in names:
@@ -259,22 +291,27 @@ def check_typedefs(mock_path):
         #
         # Both calls pass an argument LIST, so there is no shell to inject
         # into: no `shell=True`, no `os.system`, no string concatenation into
-        # a command line anywhere in this directory. `cpath` and `bpath` are
-        # names inside a tempfile.mkdtemp() this function created, and the
-        # probe's source is generated below from the mock headers committed
-        # in this repository — none of it comes from an argument, an
-        # environment variable or a file outside the tree.
+        # a command line anywhere in this directory. Both executables are
+        # ABSOLUTE paths — `gcc` resolved once through shutil.which() above,
+        # `bpath` a name inside a tempfile.mkdtemp() this function created —
+        # so neither is looked up in $PATH at exec time. The probe's source
+        # is generated below from the mock headers committed in this
+        # repository; none of it comes from an argument, an environment
+        # variable or a file outside the tree.
         #
         # Compiling and running a generated probe IS the point: the only way
         # to compare a typedef's width against the Windows x64 ABI is to ask
-        # a compiler, and that is what this check exists to do.
-        rc = subprocess.call(
-            ["gcc", "-o", bpath, cpath],
+        # a compiler, and that is what this check exists to do. So the two
+        # calls carry `nosec B603` — scoped to that one rule rather than a
+        # bare `nosec`, which would also hide any FUTURE finding on these
+        # lines. B607 needed no suppression; it was fixed.
+        rc = subprocess.call(                              # nosec B603
+            [gcc, "-o", bpath, cpath],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         )
         if rc != 0:
             return None
-        out = subprocess.check_output([bpath]).decode()
+        out = subprocess.check_output([bpath]).decode()    # nosec B603
     except (OSError, subprocess.CalledProcessError):
         return None
     finally:

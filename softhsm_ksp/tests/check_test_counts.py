@@ -45,7 +45,11 @@ nothing and cannot disagree with the run that actually gated the build.
 """
 import os
 import re
-import subprocess
+import shutil
+# Importing subprocess is itself reported under CWE-78 (bandit B404). This
+# checker's fallback path runs the unit suite; see run_suite for why no
+# shell and no $PATH lookup are involved.
+import subprocess  # nosec B404
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -69,7 +73,22 @@ def read(path, strict=True):
 
 
 def run_suite():
-    proc = subprocess.run(['make', '-s', 'run'], cwd=UNIT,
+    """Run the unit suite and return everything it printed.
+
+    `make` is resolved to an absolute path through shutil.which() rather
+    than left for exec to find on $PATH: a partial executable path is
+    reported as a command-injection risk (CWE-78 / bandit B607), and the
+    absolute form also turns "make is not installed" into the message
+    below instead of a FileNotFoundError traceback. The argument list is
+    fixed and no shell is involved, which is what `nosec B603` records.
+    """
+    make = shutil.which('make')
+    if make is None:
+        sys.exit('check_test_counts: make is not installed, so the suite '
+                 'cannot be run here.\nPass the run log from an existing '
+                 'unit-test step instead:\n'
+                 '    python3 tests/check_test_counts.py <run-log>')
+    proc = subprocess.run([make, '-s', 'run'], cwd=UNIT,   # nosec B603
                           capture_output=True, text=True)
     return proc.stdout + proc.stderr
 
