@@ -277,7 +277,8 @@ The DLL is loaded via `LoadLibrary` only, which avoids:
 
 ### Sensitive memory zeroing
 
-- PIN: `SecureZeroMemory()` after `C_Login()`
+- The PIN is zeroed with `SecureZeroMemory()` as soon as `C_Login()`
+  returns
 - ECDH shared secret: `SecureZeroMemory()` after copying to the caller's
   buffer, and also on the `NTE_BUFFER_TOO_SMALL` path
 - Hash and signature buffers are **not** zeroed because they are not secret

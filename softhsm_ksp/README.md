@@ -96,13 +96,20 @@ callers which discover providers *by algorithm* can find it. To undo both:
 CNG reads the provider list at process start, so restart any application
 that was already running.
 
-### Via the .reg file
+### There is no .reg route any more
 
-Edit `tools\register_ksp.reg` to replace `<ABSOLUTE_PATH>`, then double-click.
+`tools\register_ksp.reg` was removed, and the reason is worth keeping so
+nobody reinstates it. It wrote the `Image` and `Type` values and nothing
+else, which loads the provider by name and **leaves it advertising no
+algorithms** — so `certutil -csplist` finds it while the CA setup wizard,
+and anything else that discovers providers by algorithm, does not. A
+registration that half works is harder to diagnose than one that fails,
+because the first verification step passes.
 
-This route writes only the `Image` and `Type` values, which covers loading
-the provider by name but **not** algorithm publication — use it only as a
-fallback when the PowerShell script cannot run.
+`register_ksp.ps1` does both halves through `BCryptRegisterProvider` and
+`BCryptAddContextFunctionProvider`, which is also why it keeps working when
+Windows changes the on-disk layout. If PowerShell cannot run somewhere, the
+answer is to run the two API calls, not to write the registry by hand.
 
 ### Verification
 

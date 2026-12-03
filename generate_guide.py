@@ -542,16 +542,26 @@ code_block(doc, [
     '.\\tools\\register_ksp.ps1 -DllPath "C:\\path\\to\\build\\Release\\softhsm_ksp.dll"',
 ], caption="Register using the provided script")
 
-heading2(doc, "Method B — Manual registry edit")
+heading2(doc, "Why there is no manual registry route")
 
 body(doc,
-    "Edit tools\\register_ksp.reg, replace <ABSOLUTE_PATH> with the full path to "
-    "softhsm_ksp.dll (use double backslashes), then double-click the .reg file.")
+    "Registration has two halves. BCryptRegisterProvider records the DLL so "
+    "NCryptOpenStorageProvider can load it by name; "
+    "BCryptAddContextFunctionProvider publishes which algorithms the provider "
+    "implements, so that NCryptEnumAlgorithms, certificate-request UIs and "
+    "certutil can see them. Writing the Image and Type registry values by "
+    "hand does only the first.")
 
-code_block(doc, [
-    "[HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\Cryptography\\Providers\\SoftHSM KSP]",
-    '"Image"="C:\\\\build\\\\Release\\\\softhsm_ksp.dll"',
-], caption="Registry key structure (register_ksp.reg)")
+body(doc,
+    "That is why the tools/register_ksp.reg file that earlier versions of "
+    "this guide described was removed rather than corrected. It produced a "
+    "provider that loads, answers certutil -csplist, and advertises no "
+    "algorithms at all — so the CA setup wizard, and anything else that "
+    "discovers providers by algorithm, would not offer it. A registration "
+    "that half works is harder to diagnose than one that fails outright, "
+    "because the obvious verification step passes. Use the script above; if "
+    "PowerShell cannot run on the target, call the two APIs directly rather "
+    "than writing the registry by hand.")
 
 heading2(doc, "Verification")
 

@@ -45,9 +45,37 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+REPO = os.path.dirname(ROOT)
 
-SCAN_DIRS = ('src', 'tests', 'tools')
-SCAN_EXT = ('.c', '.h')
+# Relative to the REPOSITORY root, not to softhsm_ksp/. scripts/ sits
+# beside it and holds a real build script, so scanning only softhsm_ksp
+# would put .sh in the extension list while covering no .sh file at all —
+# coverage that looks real and is not, which is the failure mode this whole
+# family of checks exists to prevent. Verified by injection: French in
+# scripts/build_softhsm_linux.sh is now reported, and was not before.
+SCAN_DIRS = ('softhsm_ksp/src', 'softhsm_ksp/tests', 'softhsm_ksp/tools',
+             'scripts')
+
+# .c and .h were the whole list when this was written, and that was too
+# narrow: the very next scan found French in tools/register_ksp.reg, a file
+# this check could not see. The convention is "all comments and identifiers
+# in English", not "all C comments", so every text file a human writes in
+# this tree is in scope. Shell, PowerShell, makefiles and .reg all carry
+# comments; .md is deliberately excluded because the documentation quotes
+# French nowhere and prose would produce false positives on names.
+SCAN_EXT = ('.c', '.h', '.ps1', '.reg', '.sh', '.py')
+SCAN_NAMES = ('Makefile', 'Makefile.linux')
+
+# This file is excluded from its own scan, and it is the only exclusion.
+# Its rule table IS a list of French words in string literals, and its
+# docstring explains each one, so scanning itself reports 34 findings that
+# are the check working rather than a convention being broken. A linter
+# does not lint its own rule table.
+#
+# Scoped to this one path rather than to a pattern: any OTHER Python file
+# in the tree that acquires a French comment should still fail, which is
+# why .py stayed in SCAN_EXT instead of being dropped to dodge this.
+SKIP_FILES = ('softhsm_ksp/tests/check_english_only.py',)
 
 # Case-insensitive: these are not English words and not plausible
 # identifiers in this codebase.
@@ -64,10 +92,13 @@ FRENCH_CI = (
 FRENCH_CS = ('des', 'les', 'est', 'sur')
 
 COMMENT_OR_STRING = re.compile(
-    r'/\*.*?\*/'          # block comment
-    r'|//[^\n]*'          # line comment
-    r'|"(?:[^"\\]|\\.)*"' # string literal
-    r"|L\"(?:[^\"\\]|\\.)*\"",
+    r'/\*.*?\*/'           # C block comment
+    r'|//[^\n]*'           # C line comment
+    r'|<#.*?#>'             # PowerShell block comment
+    r'|[#;][^\n]*'          # #: shell/python/make/PowerShell; ;: .reg
+    r'|"(?:[^"\\]|\\.)*"'  # string literal
+    r"|L\"(?:[^\"\\]|\\.)*\""
+    r"|'(?:[^'\\]|\\.)*'",
     re.S)
 
 
@@ -102,20 +133,25 @@ def check_file(path):
 def main():
     files = []
     for d in SCAN_DIRS:
-        base = os.path.join(ROOT, d)
+        base = os.path.join(REPO, d)
         for dirpath, dirnames, names in os.walk(base):
             dirnames[:] = [n for n in dirnames if not n.startswith('.')]
-            files += [os.path.join(dirpath, n) for n in sorted(names)
-                      if n.endswith(SCAN_EXT)]
+            for n in sorted(names):
+                if not (n.endswith(SCAN_EXT) or n in SCAN_NAMES):
+                    continue
+                full = os.path.join(dirpath, n)
+                if os.path.relpath(full, REPO) in SKIP_FILES:
+                    continue
+                files.append(full)
 
     findings = []
     for path in sorted(files):
         for line, word, ctx in check_file(path):
-            findings.append((os.path.relpath(path, ROOT), line, word,
+            findings.append((os.path.relpath(path, REPO), line, word,
                              ' '.join(ctx.split())))
 
     if not findings:
-        print('check_english_only: %d source files, all comments and test '
+        print('check_english_only: %d text files, all comments and test '
               'names in English.' % len(files))
         return 0
 

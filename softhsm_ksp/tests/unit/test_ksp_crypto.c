@@ -845,16 +845,21 @@ int main(void)
         NCRYPT_KEY_HANDLE hTrunc = 0;
         memset(truncEcc, 0, sizeof truncEcc);
         pT->dwMagic = BCRYPT_ECDSA_PUBLIC_P256_MAGIC;
-        /* gitleaks:allow — "cbKey = EC_P256_COORD_SIZE" is a field
-         * assignment from a compile-time constant, not a credential. The
-         * generic-api-key rule matches "Key" + "=" + a token.
+        /* The suppression marker is at the END OF THE ASSIGNMENT LINE
+         * below, and it has to be: gitleaks reads it only from the line the
+         * match is on. It was first written in a block comment here, and
+         * the finding simply moved down by the nine lines that block added
+         * — reported at 848, then at 857, the same line either way. The
+         * scan's own __global__ note confirmed inline markers are honoured
+         * ("this gitleaks has no --ignore-gitleaks-allow"), so the
+         * mechanism was right and only the placement was wrong.
          *
-         * INLINE rather than via .gitleaks.toml: a path-and-regex allowlist
-         * was committed there and the finding did not move, while the
-         * `nosemgrep` and `# nosec` markers added in the same pass both
-         * took effect. The scan reads inline suppressions and not the
-         * repository's config file. */
-        pT->cbKey   = EC_P256_COORD_SIZE;   /* claims 32+32, only 10 present */
+         * What it suppresses: "cbKey = EC_P256_COORD_SIZE" is a field
+         * assigned a compile-time constant, not a credential. The
+         * generic-api-key rule matches "Key" + "=" + a token. Inline is
+         * the only route, because the repository's .gitleaks.toml is not
+         * read by this scan — see the note at the top of that file. */
+        pT->cbKey   = EC_P256_COORD_SIZE;   /* 32+32 claimed, 10 present  gitleaks:allow */
         ss = KSP_ImportKey(hProv, 0, BCRYPT_ECCPUBLIC_BLOB, NULL,
             &hTrunc, truncEcc, sizeof truncEcc, 0);
         ASSERT_EQ("ImportKey EC truncated coordinates → NTE_INVALID_PARAMETER",

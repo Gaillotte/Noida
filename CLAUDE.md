@@ -127,7 +127,6 @@ noida/
 │   ├── tools/
 │   │   ├── register_ksp.ps1        Register/unregister the KSP via the CNG APIs
 │   │   ├── sign_ksp.ps1            Authenticode sign + timestamp + verify
-│   │   ├── register_ksp.reg        Alternative registry import file
 │   │   ├── test_ksp.ps1            Layer 3a — 9 scenarios / 17 checks (PowerShell)
 │   │   ├── p11_qualify.c          Qualifies a TOKEN against the KSP's
 │   │   │                            requirements by running them: 18
