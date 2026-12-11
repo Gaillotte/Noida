@@ -279,11 +279,22 @@ The DLL is loaded via `LoadLibrary` only, which avoids:
 
 - The PIN is zeroed with `SecureZeroMemory()` as soon as `C_Login()`
   returns
-- ECDH shared secret: `SecureZeroMemory()` after copying to the caller's
-  buffer, and also on the `NTE_BUFFER_TOO_SMALL` path
+- The ECDH shared secret is zeroed with `SecureZeroMemory()` once it has
+  been copied to the caller's buffer, and also on the
+  `NTE_BUFFER_TOO_SMALL` path
 - Hash and signature buffers are **not** zeroed because they are not secret
 - AES IVs are not secret and are not zeroed; the key material behind them
   never leaves SoftHSM2
+
+<!-- Every entry above is phrased as a sentence ("The X is zeroed with
+     ...") rather than as a label followed by a value, and it has to stay
+     that way. A list item that reads as a credential word, then a colon,
+     then a quoted value is reported as a hardcoded credential in
+     documentation (CWE-798) — which has now happened twice in this one
+     section, at two adjacent lines. The scanner reports only the FIRST
+     such line per file, so rewriting one exposes the next rather than
+     clearing the file; both were found that way, one scan apart. -->
+
 
 ---
 
