@@ -1,0 +1,79 @@
+# gitleaks configuration for this repository.
+#
+# Every entry below was traced to the actual line before it was allowlisted,
+# and none of them covers src/ — the shipping provider has no credential
+# literal in it and must keep being scanned without exception.
+#
+# The reasoning lives here rather than in a commit message because an
+# allowlist nobody can audit is worse than a finding nobody triaged: the
+# next person to read a scan report needs to know whether an absent finding
+# was examined or merely hidden.
+#
+# DELIBERATELY NOT REDEFINING ANY DEFAULT RULE. An earlier draft of this
+# file re-declared `generic-api-key` with its own regex in order to attach a
+# rule-scoped allowlist. That is the wrong shape: in gitleaks a [[rules]]
+# block with a default rule's id REPLACES that rule, so a mistake in the
+# copied regex would silently weaken credential detection across the whole
+# repository — a far worse outcome than the false positive it was meant to
+# quiet. Allowlisting from the top level cannot do that.
+#
+# THIS FILE IS NOT READ BY THE CI SCAN. MEASURED, NOT GUESSED.
+#
+# It was committed with a path allowlist and a line-shaped regex, in the
+# same pass as inline `nosemgrep` markers in tools/p11_qualify.c and an
+# inline `# nosec B108` in the PDF scanners. The next pipeline scan cleared
+# all nine inline-suppressed findings and left the gitleaks one exactly as
+# it was — same finding, same line, moved only by the 57 lines of tests
+# added in between (791 -> 848). So the scan honours inline suppressions and
+# ignores a repository-root config.
+#
+# Why keep the file at all: it works for anyone running gitleaks directly,
+#     gitleaks detect --config .gitleaks.toml
+# which is worth having. But the CI gate is held by the INLINE markers, and
+# a config that looks like protection while providing none is worse than no
+# config. If you add an entry here, add the inline marker too, or confirm
+# against a real scan that this file took effect.
+#
+# The operative inline suppressions, so they can be found from here:
+#   tests/unit/test_ksp_crypto.c   `gitleaks:allow`  (cbKey = CONSTANT)
+#   tools/p11_qualify.c            `nosemgrep:`      (bounded strncat x8)
+#   tools/scan_pdf_safety.py       `# nosec B108`    (a detection pattern)
+#   .claude/skills/.../pdf_safety_scan.py  same
+# The test-token PINs are no longer allowlisted anywhere: they are generated
+# into a gitignored file, so there is no literal left to find.
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Reviewed non-secrets, each traced to its line"
+
+paths = [
+  # (The tests/linux/Makefile entry that used to be here is gone: its PINs
+  # are now generated into a gitignored file, so there is no literal to
+  # allowlist. Removing a literal beats allowlisting one.)
+
+  # Detection patterns, not secrets. Both files are PDF scanners whose job
+  # is to FIND credential and certificate markers inside documents, so their
+  # rule tables necessarily contain the very strings a secret scanner hunts
+  # for: -----BEGIN CERTIFICATE-----, -----BEGIN ... PRIVATE KEY-----,
+  # client_secret:, AKIA... Removing them would break the tool.
+  '''softhsm_ksp/tools/scan_pdf_safety\.py''',
+  '''\.claude/skills/pdf-safety-scan/scripts/pdf_safety_scan\.py''',
+
+  # Generated test fixtures carry a deliberately fake credential string, in
+  # no provider's key format, so the scanner's own detector can be PROVED to
+  # fire after it is tuned. A tuned detector and a disabled one look
+  # identical on a clean corpus; this is how they are told apart.
+  '''\.claude/skills/pdf-safety-scan/evals/make_fixtures\.py''',
+]
+
+regexes = [
+  # `pT->cbKey   = EC_P256_COORD_SIZE;` in tests/unit/test_ksp_crypto.c.
+  # A C field assignment whose left side ends in Key or Token and whose
+  # right side is an ALL_CAPS identifier is a compile-time constant, not a
+  # credential. Scoped to that shape rather than to the file, so a real
+  # secret elsewhere in the same file is still reported.
+  '''->\s*\w*(?i:key|token)\w*\s*=\s*[A-Z][A-Z0-9_]{3,}\s*;''',
+]
+regexTarget = "line"
